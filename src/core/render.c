@@ -37,7 +37,7 @@ static uint32_t shade(uint32_t base, float intensity)
     float k = ambient + (1.0f - ambient) * intensity;
     if (k > 1.0f)
         k = 1.0f;
-    return SR_RGB((uint32_t)(SR_R(base) * k), (uint32_t)(SR_G(base) * k), (uint32_t)(SR_B(base) * k));
+    return SR_RGB((uint32_t)((float)SR_R(base) * k), (uint32_t)((float)SR_G(base) * k), (uint32_t)((float)SR_B(base) * k));
 }
 
 int render_mesh(Image *img, ZBuffer *zb, const Mesh *mesh, const RenderOptions *o, RenderStats *stats)
