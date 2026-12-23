@@ -43,7 +43,7 @@ Win32MainWindowCallback(HWND windowHandle, UINT message, WPARAM wParam, LPARAM l
         case WM_PAINT:
         {
             PAINTSTRUCT paintStruct;
-            HDC deviceContext = BeginPaint(windowHandle, &paintStruct);
+            BeginPaint(windowHandle, &paintStruct);
             EndPaint(windowHandle, &paintStruct);
         } break;
 
