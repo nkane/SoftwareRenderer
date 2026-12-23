@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: ${{ matrix.os }} / ${{ matrix.cc }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+          - os: ubuntu-latest
+            cc: clang
+          - os: macos-latest
+            cc: clang
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make
+      - name: Unit tests
+        run: make test
+      - name: Sanitizers (ASan + UBSan)
+        run: make sanitize
+      - name: Headless renders
+        run: |
+          make renders
+          for f in build/renders/*.png; do
+            test "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a"
+          done
+          ls -l build/renders
+      - name: Docs image script
+        run: ./scripts/render_docs.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renders-${{ matrix.os }}-${{ matrix.cc }}
+          path: build/renders/
+
+  mingw-cross:
+    name: win32 (mingw-w64 cross-compile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - name: Build Win32 front-end, CLI and tests
+        run: make win32
+      - name: Build original Win32 lesson steps
+        run: |
+          for d in lessons/*/code; do
+            x86_64-w64-mingw32-gcc -std=c11 -Wall -Werror -O2 -mwindows \
+              -o "build/$(basename "$(dirname "$d")").exe" "$d/win32_main.c" -luser32 -lgdi32
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win32-mingw
+          path: build/*.exe
+
+  msvc:
+    name: windows (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build and test
+        shell: cmd
+        run: build.bat test
+      - name: Headless render
+        shell: cmd
+        run: |
+          build\srender.exe -l 3 -b scene -W 256 -H 256 -o build\scene.png --depth build\depth.tga || exit /b 1
+          build\srender.exe -l 1 -b knot -W 256 -H 256 -o build\knot.tga || exit /b 1
+      - name: Build original Win32 lesson steps
+        shell: cmd
+        run: |
+          pushd lessons\win32-hello-world\code && call build.bat && popd
+          if not exist lessons\win32-hello-world\build\win32_main.exe exit /b 1
+          pushd lessons\win32-window\code && call build.bat && popd
+          if not exist lessons\win32-window\build\win32_main.exe exit /b 1
